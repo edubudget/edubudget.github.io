@@ -16,14 +16,15 @@ function eok(v) {
   var t;
   if (e >= 10000) { var r = Math.round(e); t = Math.floor(r / 10000) + '조' + (r % 10000 ? ' ' + comma(r % 10000) + '억' : ''); }
   else if (e >= 100) t = comma(e) + '억';
-  else if (e >= 0.05) t = e.toFixed(1) + '억';
-  else t = comma(v) + '천 원';
+  else if (e >= 0.1 || e === 0) t = e.toFixed(1) + '억';
+  else if (e >= 0.01) t = e.toFixed(2) + '억';
+  else t = e.toFixed(3) + '억';
   return (neg ? '△' : '') + t;
 }
 function money(v, unit) {
   if (v == null) return '';
-  if (unit === 'chun') return comma(v);
-  if (unit === 'mil') return comma(v / 1000);
+  if (unit === 'chun') return comma(v) + '천 원';
+  if (unit === 'mil') { var m = v / 1000; return (Math.abs(m) >= 10 || m === 0 ? comma(m) : m.toFixed(1)) + '백만 원'; }
   return eok(v);
 }
 var UNITLABEL = { eok: '억 원', mil: '백만 원', chun: '천 원' };
@@ -58,9 +59,9 @@ var bar = function (w, tall) { return '<div class="bar' + (tall ? ' tall' : '') 
 function vHome() {
   app.className = '';
   app.innerHTML = '<section class="hero"><h1>17개 시도교육청 ' + M.year + '년 본예산</h1>' +
-    '<form class="sbox" id="hf"><input id="hq" type="search" placeholder="사업, 부서" aria-label="찾을 낱말"><button class="btn dark">찾기</button></form>' +
+    '<form class="sbox" id="hf"><input id="hq" type="search" placeholder="사업명, 부서명" aria-label="찾을 낱말"><button class="btn dark">찾기</button></form>' +
     '<div class="chips">' + ['늘봄', '급식', 'AI', '교원연수', '통학'].map(function (w) { return '<a href="' + mkHash(['search'], { q: w }) + '">' + w + '</a>'; }).join('') + '</div>' +
-    '<div class="links"><a class="btn" href="#/overview">개황 ›</a><a class="btn" href="#/compare">사업별 비교 ›</a><a class="btn" href="#/office">교육청별 보기 ›</a></div></section>' +
+    '<div class="links"><a class="btn" href="#/overview">개황 ›</a><a class="btn" href="#/compare">사업별 비교 ›</a><a class="btn" href="#/office">교육청별 ›</a></div></section>' +
     '<section class="ogrid">' + M.offices.map(function (o) { return '<a href="' + mkHash(['office', o.n]) + '">' + o.n + '</a>'; }).join('') + '</section>';
   document.getElementById('hf').onsubmit = function (e) { e.preventDefault(); go(['search'], { q: document.getElementById('hq').value.trim() }); };
 }
@@ -90,8 +91,8 @@ function vOffice(r) {
   var name = r.path[1] || '', oi = oix(name);
   if (oi < 0) { go(['office', '세종'], {}, true); return; }
   var O = M.offices[oi], tab = r.q.t || 'ov';
-  var tabs = [['ov', '개황'], ['biz', '사업 순서로'], ['org', '부서 순서로']];
-  app.innerHTML = '<div class="row"><div><a class="s" href="#/overview">← 전국 개황</a><div>' + officePicker(name) + '</div></div>' +
+  var tabs = [['ov', '개황'], ['biz', '사업순서'], ['org', '부서순서']];
+  app.innerHTML = '<div class="row"><div><a class="s" href="#/overview">개황</a><div>' + officePicker(name) + '</div></div>' +
     '<div class="seg tabs">' + tabs.map(function (t) { return '<a class="' + (t[0] === tab ? 'on' : '') + '" href="' + mkHash(['office', name], { t: t[0] }) + '" style="padding:10px 16px">' + t[1] + '</a>'; }).join('') + '</div>' +
     '<div class="grow"></div><div>세출 총액 <span class="big">' + eok(O.t) + '</span></div></div><div class="rule" id="ob"></div>';
   document.getElementById('osel').onchange = function () { go(['office', this.value], { t: tab }); };
@@ -100,11 +101,11 @@ function vOffice(r) {
     var nat = M.pol.map(function (_, k) { return M.offices.reduce(function (s, o) { return s + o.p[k]; }, 0); });
     var po = M.pol.map(function (n, k) { return { n: n, v: O.p[k], a: nat[k] }; }).sort(function (a, b) { return b.v - a.v; });
     box.innerHTML = '<div class="row s" style="padding:0 10px 14px"><div>세부사업 <b>' + O.ns + '개</b></div><div>부서·기관 <b>' + O.no + '곳</b></div></div>' +
-      barList('150px minmax(0,1fr) 110px 56px 80px 10px', [['정책사업'], [''], ['예산액', 1], ['비중', 1], ['17곳 비중', 1], ['']], po.map(function (p) {
+      barList('150px minmax(0,1fr) 110px 56px 80px 10px', [['정책사업'], [''], ['예산액', 1], ['비중', 1], ['전국 비중', 1], ['']], po.map(function (p) {
         return { href: mkHash(['office', name], { t: 'biz', p: p.n }), cells: ['<div class="m">' + p.n + '</div>', bar(p.v / po[0].v * 100), '<div class="r m">' + eok(p.v) + '</div>', '<div class="r b s">' + pct(p.v, O.t) + '</div>', '<div class="r g s">' + pct(p.a, M.total) + '</div>', '<div class="chev">›</div>'] };
       }));
   } else if (tab === 'biz') renderBiz(box, oi, r.q.p);
-  else { box.innerHTML = '<p class="load">불러오는 중</p>'; loadOffice(oi).then(function () { renderOrg(box, oi, r.q.g, name); }); }
+  else { box.innerHTML = '<p class="load">로딩</p>'; loadOffice(oi).then(function () { renderOrg(box, oi, r.q.g, name); }); }
 }
 function renderBiz(box, oi, focusPol) {
   var h = '<div class="tree">', lp = null, lu = null, usum = {}, psum = {};
@@ -113,22 +114,23 @@ function renderBiz(box, oi, focusPol) {
     var v = M.amt[si][oi]; if (!v) return;
     if (k[0] !== lp) { h += '<div class="t p" id="pol-' + esc(k[0]) + '"><div>' + esc(k[0]) + '</div><div class="r">' + eok(psum[k[0]]) + '</div><div></div></div>'; lp = k[0]; lu = null; }
     if (k[1] !== lu) { h += '<div class="t u" style="cursor:default"><div>' + esc(k[1]) + '</div><div class="r">' + eok(usum[k[0] + '|' + k[1]]) + '</div><div></div></div>'; lu = k[1]; }
-    h += '<div class="t x" data-s="' + si + '"><div>' + esc(k[2]) + '</div><div class="r m">' + eok(v) + '</div><div class="chev">›</div></div><div class="det" id="det-' + si + '" hidden></div>';
+    h += '<div class="t x" data-s="' + si + '"><div>' + esc(k[2]) + '</div><div class="r m">' + eok(v) + '</div><div class="chev">▾</div></div><div class="det" id="det-' + si + '" hidden></div>';
   });
   box.innerHTML = h + '</div>';
   box.onclick = function (e) {
     var t = e.target.closest('.t.x'); if (!t) return;
     var si = +t.dataset.s, d = document.getElementById('det-' + si);
     if (!d.hidden) { d.hidden = true; return; }
-    d.hidden = false; d.innerHTML = '<span class="g">불러오는 중</span>';
-    loadDetail(oi, si).then(function (rows) { d.innerHTML = detailHtml(oi, rows); }).catch(function () { d.innerHTML = '<span class="g">불러오지 못했습니다.</span>'; });
+    d.hidden = false; d.innerHTML = '<span class="g">로딩</span>';
+    loadDetail(oi, si).then(function (rows) { d.innerHTML = detailHtml(oi, rows); }).catch(function () { d.innerHTML = '<span class="g">오류</span>'; });
   };
   if (focusPol) { var el = document.getElementById('pol-' + focusPol); if (el) el.scrollIntoView(); }
 }
 function detailHtml(oi, rows, fromIdx, toIdx) {
   var first = 0;
   for (var i = 0; i < rows.length; i++) if (rows[i][5]) { first = rows[i][5]; break; }
-  var h = '<div class="dtools">' + (first ? '<a target="_blank" rel="noopener" href="' + pdfUrl(oi, first) + '">원본 예산서 ↗</a>' : '') + '<span class="g">천 원</span></div>';
+  var h = '<div class="dtools">' + (first ? '<a target="_blank" rel="noopener" href="' + pdfUrl(oi, first) + '">원본 예산서 ↗</a>' : '') + '</div>';
+  h += '<div class="dr g"><div>내역</div><div>목</div><div>산출기초</div><div class="r">천 원</div></div>';
   rows.forEach(function (r) {
     var k = r[0], pad = k <= 2 ? 0 : (k - 2) * 14;
     h += '<div class="dr k' + k + '"><div style="padding-left:' + pad + 'px">' + (k === 2 ? '[' + esc(r[1]) + ']' : esc(r[1])) + '</div><div class="g">' + esc(r[2]) + '</div><div class="g">' + esc(r[3]) + '</div><div class="r">' + (r[4] == null ? '' : comma(r[4])) + '</div></div>';
@@ -166,13 +168,13 @@ function hl(text, terms) {
 }
 function vSearch(r) {
   var q = r.q;
-  var st = { q: q.q || '', lv: q.lv == null ? 3 : +q.lv, of: q.of ? q.of.split(',') : null, p: q.p || '', u: q.u || '', s: q.s || '', unit: q.unit || 'eok', sort: q.sort || 'amt', dir: q.dir || 'desc', sc: q.sc || 'all', n: +(q.n || 200) };
-  app.className = S.doc ? 'wide' : '';
-  if (!app.querySelector('#sq')) app.innerHTML = '<form class="sline" id="sf"><input id="sq" type="search" placeholder="사업, 부서" aria-label="찾을 낱말"><button class="btn dark">찾기</button></form><div id="sbody"><p class="load" style="margin-top:20px">불러오는 중</p></div>';
+  var st = { q: q.q || '', lv: q.lv == null ? 3 : +q.lv, of: q.of ? q.of.split(',') : null, p: q.p || '', u: q.u || '', s: q.s || '', unit: q.unit || 'eok', sort: q.sort || 'amt', dir: q.dir || 'desc', g: q.g ? q.g.split(',').map(Number) : [0, 1, 2], sc: q.sc || 'all', n: +(q.n || 200), d: q.d == null || q.d === '' ? -1 : +q.d };
+  app.className = st.d >= 0 ? 'wide' : '';
+  if (!app.querySelector('#sq')) app.innerHTML = '<form class="sline" id="sf"><input id="sq" type="search" placeholder="사업명, 부서명" aria-label="찾을 낱말"><button class="btn dark">찾기</button></form><div id="sbody"><p class="load" style="margin-top:20px">로딩</p></div>';
   var inp = document.getElementById('sq'); if (document.activeElement !== inp) inp.value = st.q;
-  document.getElementById('sf').onsubmit = function (e) { e.preventDefault(); S.doc = null; upd({ q: inp.value.trim(), n: '', s: st.sc === 'all' ? st.s : st.s, sc: '' }); };
+  document.getElementById('sf').onsubmit = function (e) { e.preventDefault(); upd({ q: inp.value.trim(), n: '', sc: '', d: '' }); };
   function upd(ch, replace) {
-    var nq = { q: st.q, lv: st.lv === 3 ? '' : st.lv, of: st.of ? st.of.join(',') : '', p: st.p, u: st.u, s: st.s, unit: st.unit === 'eok' ? '' : st.unit, sort: st.sort === 'amt' ? '' : st.sort, dir: st.dir === 'desc' ? '' : st.dir, sc: st.sc === 'all' ? '' : st.sc, n: '' };
+    var nq = { q: st.q, lv: st.lv === 3 ? '' : st.lv, of: st.of ? st.of.join(',') : '', p: st.p, u: st.u, s: st.s, g: st.g.length === 3 ? '' : (st.g.length ? st.g.join(',') : '9'), unit: st.unit === 'eok' ? '' : st.unit, sort: st.sort === 'amt' ? '' : st.sort, dir: st.dir === 'desc' ? '' : st.dir, sc: st.sc === 'all' ? '' : st.sc, n: st.n === 200 ? '' : st.n, d: '' };
     Object.keys(ch).forEach(function (k) { nq[k] = ch[k]; });
     go(['search'], nq, replace);
   }
@@ -181,8 +183,9 @@ function vSearch(r) {
 function prep(oi) {
   var D = OD[oi]; if (D.hay) return;
   D.hay = D.rows.map(function (r) { var k = M.sebu[r[1]]; return norm(r[4] + (r[0] >= 2 ? D.orgs[r[3]] : '') + D.subs[r[2]] + k[2] + k[1]); });
+  D.orgIxOfSub = {};
   D.orgOfSub = {};   // 내역사업 줄(1) → 그 아래 부서 목록
-  var cur = null; D.rows.forEach(function (r, i) { if (r[0] === 1) { cur = i; D.orgOfSub[i] = []; } else if (r[0] === 2 && cur != null) D.orgOfSub[cur].push(D.orgs[r[3]]); });
+  var cur = null; D.rows.forEach(function (r, i) { if (r[0] === 1) { cur = i; D.orgOfSub[i] = []; D.orgIxOfSub[i] = []; } else if (r[0] === 2 && cur != null) { D.orgOfSub[cur].push(D.orgs[r[3]]); D.orgIxOfSub[cur].push(r[3]); } });
 }
 function renderSearch(st, upd) {
   var terms = st.q.split(/\s+/).map(norm).filter(Boolean);
@@ -193,7 +196,8 @@ function renderSearch(st, upd) {
     var nm = norm(k[2]), d = norm(M.desc[k[2]] || '');
     if (terms.every(function (t) { return d.indexOf(t) >= 0; }) && !terms.every(function (t) { return nm.indexOf(t) >= 0; })) hints.push(si);
   });
-  var res = [], sum = 0;
+  var res = [], sum = 0, gOn = [false, false, false], gAll = st.g.length === 3;
+  st.g.forEach(function (g) { if (g < 3) gOn[g] = true; });
   var inSebu = function (si) { var k = M.sebu[si]; return (!st.p || k[0] === st.p) && (!st.u || k[1] === st.u) && (!st.s || k[2] === st.s); };
   var useTerms = (st.s && st.sc === 'whole') ? [] : terms;
   if (st.lv === 0) {
@@ -208,6 +212,10 @@ function renderSearch(st, upd) {
       if (!onOff[oi]) return; prep(oi); var D = OD[oi];
       D.rows.forEach(function (r, i) {
         if (r[0] !== st.lv || !inSebu(r[1])) return;
+        if (!gAll) {
+          if (st.lv === 1) { if (!D.orgIxOfSub[i].some(function (g) { return gOn[D.oc[g]]; })) return; }
+          else if (!gOn[D.oc[r[3]]]) return;
+        }
         var h = D.hay[i];
         if (!useTerms.every(function (t) { return h.indexOf(t) >= 0; })) return;
         res.push({ o: oi, si: r[1], name: r[4], sub: D.subs[r[2]], org: st.lv === 1 ? D.orgOfSub[i] : D.orgs[r[3]], amt: r[5] || 0, ref: r[6], prev: r[7] }); sum += r[5] || 0;
@@ -225,16 +233,24 @@ function renderSearch(st, upd) {
   var allOn = onOff.every(Boolean);
   var aside = '<aside class="flt"><div><h3><span>교육청</span><a href="#" id="oall">전체 선택</a><a href="#" id="onone">전체 해제</a></h3><div class="ocheck">' +
     M.offices.map(function (o, i) { return '<label><input type="checkbox" class="oc" value="' + o.n + '"' + (onOff[i] ? ' checked' : '') + '> ' + o.n + '</label>'; }).join('') + '</div></div>' +
+    '<div><h3><span>기관</span></h3>' + ['본청', '교육지원청', '직속기관'].map(function (n, i) { return '<label><input type="checkbox" class="gc" value="' + i + '"' + (gOn[i] ? ' checked' : '') + (st.lv === 0 ? ' disabled' : '') + '> ' + n + '</label>'; }).join('') + '</div>' +
     '<div><h3><span>사업</span></h3><select id="fp">' + opt('정책사업 전체', M.pol, st.p) + '</select><select id="fu">' + opt('단위사업 전체', uniq(1, function (k) { return !st.p || k[0] === st.p; }), st.u) + '</select><select id="fs">' + opt('세부사업 전체', uniq(2, function (k) { return (!st.p || k[0] === st.p) && (!st.u || k[1] === st.u); }), st.s) + '</select></div>' +
-    '<div><h3><span>보는 단계</span></h3>' + [[0, '세부사업'], [1, '내역사업 (1. 2. 3.)'], [3, '내역 (가. 나. 다.)']].map(function (x) { return '<label><input type="radio" name="lv" value="' + x[0] + '"' + (st.lv === x[0] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '</div>' +
+    '<div><h3><span>단계</span></h3>' + [[0, '세부사업'], [1, '내역사업 (1. 2. 3.)'], [3, '내역 (가. 나. 다.)']].map(function (x) { return '<label><input type="radio" name="lv" value="' + x[0] + '"' + (st.lv === x[0] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '</div>' +
     '<div><h3><span>금액 단위</span></h3><select id="funit">' + Object.keys(UNITLABEL).map(function (k) { return '<option value="' + k + '"' + (st.unit === k ? ' selected' : '') + '>' + UNITLABEL[k] + '</option>'; }).join('') + '</select></div></aside>';
 
   var arrow = function (key) { return st.sort === key ? (st.dir === 'asc' ? ' ↑' : ' ↓') : ' ↕'; };
+  var shown = res.slice(0, st.n);
+  S.doc = null;
+  if (st.d >= 0 && shown[st.d]) {
+    var dx = shown[st.d], dref = dx.ref;
+    if (!dref) { var rr = OD[dx.o].rows; for (var j = 0; j < rr.length; j++) if (rr[j][1] === dx.si && rr[j][6]) { dref = rr[j][6]; break; } }
+    if (dref) S.doc = { i: st.d, o: dx.o, ref: dref };
+  }
+  app.className = S.doc ? 'wide' : '';
   var split = !!S.doc;
   var head = '<tr><th class="sort" data-k="office">교육청' + arrow('office') + '</th>' +
     (st.lv === 0 ? '<th>정책사업 › 단위사업</th><th>세부사업</th>' : '<th>부서·기관</th>' + (split ? '' : '<th class="hide-m">단위사업 › 세부사업</th>') + '<th>' + (st.lv === 1 ? '내역사업' : '내역') + '</th>') +
-    '<th class="sort r" data-k="amt">예산액' + arrow('amt') + '</th>' + (split ? '' : '<th class="sort r hide-m" data-k="ratio">총예산 대비' + arrow('ratio') + '</th>') + '</tr>';
-  var shown = res.slice(0, st.n);
+    '<th class="sort r" data-k="amt">예산액' + arrow('amt') + '</th>' + (split ? '' : '<th class="sort r hide-m" data-k="ratio">비율' + arrow('ratio') + '</th>') + '</tr>';
   var body = shown.map(function (x, i) {
     var k = M.sebu[x.si], O = M.offices[x.o], org = Array.isArray(x.org) ? (x.org.length > 2 ? x.org.slice(0, 2).join(', ') + ' 외 ' + (x.org.length - 2) + '곳' : x.org.join(', ')) : x.org;
     return '<tr data-i="' + i + '"' + (S.doc && S.doc.i === i ? ' class="sel"' : '') + '><td class="b" style="white-space:nowrap">' + O.n + '</td>' +
@@ -245,23 +261,26 @@ function renderSearch(st, upd) {
   var lvName = ['세부사업', '내역사업', '', '내역'][st.lv];
   var hintHtml = '';
   if (st.s && terms.length && M.desc[st.s] && norm(M.desc[st.s]).indexOf(terms[0]) >= 0 || (st.s && st.sc === 'whole')) {
-    hintHtml = '<div class="hint"><span>세부사업 <b>' + esc(st.s) + '</b></span><div class="seg"><a class="' + (st.sc === 'whole' ? 'on' : '') + '" href="#" data-sc="whole">전체</a><a class="' + (st.sc !== 'whole' ? 'on' : '') + '" href="#" data-sc="all">‘' + esc(st.q) + '’만</a></div></div>';
+    hintHtml = '<div class="hint"><span>세부사업 <b>' + esc(st.s) + '</b></span><div class="seg"><a class="' + (st.sc === 'whole' ? 'on' : '') + '" href="#" data-sc="whole">전체</a><a class="' + (st.sc !== 'whole' ? 'on' : '') + '" href="#" data-sc="all">검색어</a></div></div>';
   } else if (hints.length && !st.s) {
     hintHtml = '<div class="hint"><span class="g">세부사업</span>' + hints.slice(0, 4).map(function (si) { return '<a href="#" data-hs="' + esc(M.sebu[si][2]) + '">' + esc(M.sebu[si][2]) + ' ›</a>'; }).join('') + '</div>';
   }
-  var resHtml = '<section class="res">' + hintHtml + '<div class="rbar"><div>' + (st.q ? '<b>‘' + esc(st.q) + '’</b> ' : '') + lvName + ' <b>' + comma(res.length) + '건</b> · 합계 <b>' + eok(sum) + '</b></div><div class="grow"></div><button class="small" id="csv">엑셀로 받기 (' + comma(res.length) + '건)</button></div>' +
-    (res.length ? '<div style="overflow-x:auto"><table><thead>' + head + '</thead><tbody id="tb">' + body + '</tbody></table></div>' + (res.length > st.n ? '<button class="more" id="more">더 보기 (' + comma(res.length - st.n) + '건 남음)</button>' : '') : '<p class="g">없음</p>') + '</section>';
+  var resHtml = '<section class="res">' + hintHtml + '<div class="rbar"><div>' + (st.q ? '<b>‘' + esc(st.q) + '’</b> ' : '') + lvName + ' <b>' + comma(res.length) + '건</b>' + (terms.length && res.length ? ' · 합계 <b>' + money(sum, st.unit) + '</b>' : '') + '</div></div>' +
+    (res.length ? '<table><thead>' + head + '</thead><tbody id="tb">' + body + '</tbody></table>' + (res.length > st.n ? '<button class="more" id="more">더보기</button>' : '') : '<p class="g">없음</p>') + '</section>';
   var docHtml = '';
   if (S.doc) {
     var x = S.doc;
-    docHtml = '<section class="doc"><div class="dochead"><b>' + esc(pdfLabel(x.o, x.ref)) + '</b><a target="_blank" rel="noopener" href="' + pdfUrl(x.o, x.ref) + '">새 탭에서 크게 보기 ↗</a><button id="dclose" aria-label="닫기">×</button></div><iframe title="원본 예산서" src="' + pdfUrl(x.o, x.ref) + '"></iframe></section>';
+    docHtml = '<section class="doc"><div class="dochead"><b>' + esc(pdfLabel(x.o, x.ref)) + '</b><a target="_blank" rel="noopener" href="' + pdfUrl(x.o, x.ref) + '">새 탭 ↗</a><button id="dclose" aria-label="닫기">×</button></div><iframe title="원본 예산서" src="' + pdfUrl(x.o, x.ref) + '"></iframe></section>';
   }
   var sb = document.getElementById('sbody');
   sb.innerHTML = split ? '<div class="split" style="margin-top:20px">' + resHtml + docHtml + '</div>' : '<div class="swrap">' + aside + resHtml + '</div>';
 
+  var selTr = sb.querySelector('tr.sel'); if (selTr && S.scrollTo !== st.d) { S.scrollTo = st.d; selTr.scrollIntoView({ block: 'nearest' }); }
+  if (st.d < 0) S.scrollTo = null;
   sb.onchange = function (e) {
     var t = e.target;
     if (t.classList.contains('oc')) { var on = [].slice.call(sb.querySelectorAll('.oc:checked')).map(function (c) { return c.value; }); upd({ of: on.length === M.offices.length ? '' : (on.length ? on.join(',') : '-') }, true); }
+    else if (t.classList.contains('gc')) { var gs = [].slice.call(sb.querySelectorAll('.gc:checked')).map(function (c) { return c.value; }); upd({ g: gs.length === 3 ? '' : (gs.length ? gs.join(',') : '9') }, true); }
     else if (t.id === 'fp') upd({ p: t.value, u: '', s: '', sc: '' }, true);
     else if (t.id === 'fu') upd({ u: t.value, s: '', sc: '' }, true);
     else if (t.id === 'fs') upd({ s: t.value, sc: '' }, true);
@@ -274,26 +293,12 @@ function renderSearch(st, upd) {
     else if (t.id === 'onone') { e.preventDefault(); upd({ of: '-' }, true); }
     else if (t.dataset.hs) { e.preventDefault(); upd({ s: t.dataset.hs, p: '', u: '', sc: 'whole' }); }
     else if (t.dataset.sc) { e.preventDefault(); upd({ sc: t.dataset.sc === 'all' ? '' : 'whole' }, true); }
-    else if (t.id === 'more') upd({ n: st.n + 300 }, true);
-    else if (t.id === 'csv') csv(res, st);
-    else if (t.id === 'dclose') { S.doc = null; app.className = ''; renderSearch(st, upd); }
+    else if (t.id === 'more') upd({ n: st.n + 300, d: st.d >= 0 ? st.d : '' }, true);
+    else if (t.id === 'dclose') upd({ d: '' }, true);
     else if (t.closest('th.sort')) { var k = t.closest('th.sort').dataset.k; upd({ sort: k === 'amt' ? '' : k, dir: st.sort === k ? (st.dir === 'desc' ? 'asc' : '') : '' }, true); }
-    else if (t.closest('tbody tr')) {
-      var i = +t.closest('tr').dataset.i, x = shown[i], ref = x.ref;
-      var open = function (ref) { if (!ref) return; S.doc = { i: i, o: x.o, ref: ref }; app.className = 'wide'; renderSearch(st, upd); var tr = document.querySelector('tr.sel'); if (tr) tr.scrollIntoView({ block: 'nearest' }); };
-      if (ref) open(ref);
-      else loadDetail(x.o, x.si).then(function (rows) { for (var j = 0; j < rows.length; j++) if (rows[j][5]) return open(rows[j][5]); });
-    }
+    else if (t.closest('tbody tr')) upd({ d: +t.closest('tr').dataset.i }, true);
   };
 }
-function csv(res, st) {
-  var lines = [['교육청', '정책사업', '단위사업', '세부사업', '내역사업', '부서·기관', '내역', '예산액(천원)', '총예산 대비(%)']];
-  res.forEach(function (x) { var k = M.sebu[x.si], O = M.offices[x.o]; lines.push([O.f, k[0], k[1], k[2], st.lv === 1 ? x.name : (x.sub || ''), Array.isArray(x.org) ? x.org.join(' / ') : (x.org || ''), st.lv === 3 ? x.name : '', x.amt, (x.amt / O.t * 100).toFixed(4)]); });
-  var txt = '﻿' + lines.map(function (l) { return l.map(function (c) { c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n');
-  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
-  a.download = '교육청예산_' + M.year + (st.q ? '_' + st.q.replace(/[\\/:*?"<>|\s]+/g, '_') : '') + '.csv'; document.body.appendChild(a); a.click(); a.remove();
-}
-
 /* ───────── 비교 ───────── */
 function vCompare(r) {
   app.className = '';
@@ -312,9 +317,9 @@ function vCompare(r) {
   var opt = function (label, list, cur) { return (label ? '<option value="">' + label + '</option>' : '') + list.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); };
   var selStyle = 'height:44px;width:100%;border:1px solid #888;padding:0 10px;background:#fff';
   app.innerHTML = '<div class="row"><div style="flex:1 1 220px"><div class="sub">정책사업</div><select id="cp" style="' + selStyle + '">' + opt('', M.pol, p) + '</select></div><div style="flex:1 1 220px"><div class="sub">단위사업</div><select id="cu" style="' + selStyle + '">' + opt('전체', units, u) + '</select></div><div style="flex:1 1 220px"><div class="sub">세부사업</div><select id="cs" style="' + selStyle + '">' + opt('전체', sebus.map(function (x) { return x.k[2]; }), s) + '</select></div></div>' +
-    '<div class="row rule" style="align-items:baseline"><h1>' + esc(title) + '</h1><div class="g">' + level + '</div><div>합계 <b>' + eok(tot) + '</b></div><div class="grow"></div><div class="seg"><a class="' + (mode === 'ratio' ? 'on' : '') + '" href="#" data-m="ratio">총예산 대비 비율</a><a class="' + (mode === 'amt' ? 'on' : '') + '" href="#" data-m="amt">금액</a></div></div>' +
+    '<div class="row rule" style="align-items:baseline"><h1>' + esc(title) + '</h1><div class="g">' + level + '</div><div>합계 <b>' + eok(tot) + '</b></div><div class="grow"></div><div class="seg"><a class="' + (mode === 'ratio' ? 'on' : '') + '" href="#" data-m="ratio">비율</a><a class="' + (mode === 'amt' ? 'on' : '') + '" href="#" data-m="amt">금액</a></div></div>' +
     '<div style="margin-top:16px">' + vals.map(function (x) {
-      return '<div class="lrow click" data-o="' + x.O.n + '" style="grid-template-columns:56px minmax(0,1fr) 76px 110px 10px;gap:12px;min-height:36px;border-bottom:0"><div class="b">' + x.O.n + '</div>' + bar((mode === 'ratio' ? x.r : x.v) / mx * 100, 1) + '<div class="r b">' + (x.r * 100).toFixed(2) + '%</div><div class="r g">' + eok(x.v) + '</div><div class="chev">' + (s ? (open === x.O.n ? '⌄' : '›') : '') + '</div></div>' + (s && open === x.O.n ? '<div class="det" id="cdet" style="padding-left:68px"><span class="g">불러오는 중</span></div>' : '');
+      return '<div class="lrow click" data-o="' + x.O.n + '" style="grid-template-columns:56px minmax(0,1fr) 76px 110px 10px;gap:12px;min-height:36px;border-bottom:0"><div class="b">' + x.O.n + '</div>' + bar((mode === 'ratio' ? x.r : x.v) / mx * 100, 1) + '<div class="r b">' + (x.r * 100).toFixed(2) + '%</div><div class="r g">' + eok(x.v) + '</div><div class="chev">' + (s ? '▾' : '›') + '</div></div>' + (s && open === x.O.n ? '<div class="det" id="cdet" style="padding-left:68px"><span class="g">로딩</span></div>' : '');
     }).join('') + '</div>';
   var set = function (ch) { var nq = { p: p, u: u, s: s, m: mode === 'ratio' ? '' : mode, o: open }; Object.keys(ch).forEach(function (k) { nq[k] = ch[k]; }); go(['compare'], nq, true); };
   document.getElementById('cp').onchange = function () { set({ p: this.value, u: '', s: '', o: '' }); };
@@ -330,7 +335,7 @@ function vCompare(r) {
   if (s && open) {
     var oi = oix(open), si = sel[0].i;
     loadOffice(oi).then(function (D) {
-      var h = '<div class="dtools"><a href="' + mkHash(['search'], { s: s, of: open, sc: 'whole' }) + '">내역 ›</a></div>', cur = null;
+      var h = '<div class="dtools"><a href="' + mkHash(['search'], { s: s, of: open, sc: 'whole' }) + '">내역</a></div>', cur = null;
       D.rows.forEach(function (r) {
         if (r[1] !== si) return;
         if (r[0] === 1) h += '<div class="dr k1" style="grid-template-columns:minmax(0,1fr) 110px"><div>' + esc(r[4]) + '</div><div class="r">' + eok(r[5]) + '</div></div>';
@@ -344,7 +349,7 @@ function vCompare(r) {
 /* ───────── 자료 안내 ───────── */
 function vGuide() {
   app.className = '';
-  var kv = [['기준', M.year + '년 본예산'], ['출처', '각 교육청 세출예산서'], ['단위', '천 원'], ['대조', '교육부 ' + M.year + '회계연도 교육비특별회계 본예산 분석 결과 보고서'], ['갱신', '2026. 12. 4.']];
+  var kv = [['기준', M.year + '년 본예산'], ['출처', '각 교육청 세출예산서'], ['설명', '17개 시도교육청 세출 본예산을 빠르게 찾고 비교하는 용도입니다. 정확한 내용은 원본 예산서를 확인하시기 바랍니다.']];
   app.innerHTML = '<h1>자료 안내</h1><div class="kv rule">' + kv.map(function (x) { return '<div>' + x[0] + '</div><div>' + esc(x[1]) + '</div>'; }).join('') + '</div>' +
     '<h2 style="margin-top:36px">원본 예산서</h2><div style="margin-top:12px;max-width:640px">' +
     barList('56px minmax(0,1fr) minmax(0,1fr)', [['교육청'], [''], ['']], M.offices.map(function (o, oi) {
@@ -357,7 +362,7 @@ function route() {
   var r = parseHash(), name = r.path[0] || '';
   [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('on', a.dataset.r === name); });
   app.onclick = null;
-  if (name !== 'search') { S.doc = null; if (app.querySelector('#sq')) app.innerHTML = ''; }
+  if (name !== 'search') { S.doc = null; S.scrollTo = null; if (app.querySelector('#sq')) app.innerHTML = ''; }
   if (name === '') vHome();
   else if (name === 'overview') vOverview();
   else if (name === 'office') vOffice(r);
@@ -367,4 +372,4 @@ function route() {
   else vHome();
   if (name !== 'search' && name !== 'compare') window.scrollTo(0, 0);
 }
-getJSON('data/meta.json').then(function (m) { M = m; window.addEventListener('hashchange', route); route(); }).catch(function (e) { app.innerHTML = '<p>자료를 불러오지 못했습니다.</p>'; console.error(e); });
+getJSON('data/meta.json').then(function (m) { M = m; window.addEventListener('hashchange', route); route(); }).catch(function (e) { app.innerHTML = '<p>오류</p>'; console.error(e); });
