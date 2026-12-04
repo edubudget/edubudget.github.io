@@ -1,13 +1,15 @@
 'use strict';
+var YEARS = [2025, 2026], DEF = 2026, Y = DEF, MM = {}, ODY = {}, DDY = {};
 var M = null, OD = {}, DD = {}, app = document.getElementById('app');
+function base() { return Y === DEF ? '' : Y + '/'; }
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 var comma = function (n) { return Math.round(n).toLocaleString('ko-KR'); };
 var SEP = /[\s·ㆍ\-_()\[\]{}.,\/~:'"‘’“”+]/g;
 var norm = function (s) { return String(s || '').toLowerCase().replace(SEP, ''); };
 function getJSON(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }); }
-function loadOffice(i) { return OD[i] ? Promise.resolve(OD[i]) : getJSON('data/o/' + i + '.json').then(function (d) { OD[i] = d; return d; }); }
+function loadOffice(i) { return OD[i] ? Promise.resolve(OD[i]) : getJSON('data/' + base() + 'o/' + i + '.json').then(function (d) { OD[i] = d; return d; }); }
 function loadAll() { return Promise.all(M.offices.map(function (_, i) { return loadOffice(i); })); }
-function loadDetail(o, s) { var k = o + '/' + s; return DD[k] ? Promise.resolve(DD[k]) : getJSON('data/d/' + k + '.json').then(function (d) { DD[k] = d; return d; }); }
+function loadDetail(o, s) { var k = o + '/' + s; return DD[k] ? Promise.resolve(DD[k]) : getJSON('data/' + base() + 'd/' + k + '.json').then(function (d) { DD[k] = d; return d; }); }
 
 /* 금액 */
 function eok(v) {
@@ -29,18 +31,19 @@ function money(v, unit) {
 }
 var UNITLABEL = { eok: '억 원', mil: '백만 원', chun: '천 원' };
 var pct = function (a, b, d) { return b ? (a / b * 100).toFixed(d == null ? 1 : d) + '%' : ''; };
-function pdfUrl(o, ref) { return 'orig/' + o + '_' + Math.floor(ref / 10000) + '.pdf#page=' + (ref % 10000); }
+function pdfUrl(o, ref) { return 'orig/' + base() + o + '_' + Math.floor(ref / 10000) + '.pdf#page=' + (ref % 10000); }
 function pdfLabel(o, ref) { var f = M.offices[o].files; return M.offices[o].f + ' 세출예산서' + (f.length > 1 ? ' ' + (Math.floor(ref / 10000) + 1) + '권' : '') + ' · PDF ' + (ref % 10000) + '쪽'; }
 
 /* 주소 */
 function parseHash() {
   var h = location.hash.replace(/^#\/?/, ''), i = h.indexOf('?');
-  var path = (i < 0 ? h : h.slice(0, i)).split('/').map(decodeURIComponent), q = {};
+  var path = (i < 0 ? h : h.slice(0, i)).split('/').map(decodeURIComponent), q = {}, year = DEF;
+  if (/^y\d{4}$/.test(path[0])) { year = +path[0].slice(1); path.shift(); if (!path.length) path = ['']; }
   if (i >= 0) h.slice(i + 1).split('&').forEach(function (kv) { var j = kv.indexOf('='); if (j > 0) q[kv.slice(0, j)] = decodeURIComponent(kv.slice(j + 1)); });
-  return { path: path, q: q };
+  return { path: path, q: q, year: YEARS.indexOf(year) >= 0 ? year : DEF };
 }
 function mkHash(path, q) {
-  var s = '#/' + path.map(encodeURIComponent).join('/'), a = [];
+  var s = '#/' + (Y === DEF ? '' : 'y' + Y + (path.length ? '/' : '')) + path.map(encodeURIComponent).join('/'), a = [];
   Object.keys(q || {}).forEach(function (k) { if (q[k] !== '' && q[k] != null) a.push(k + '=' + encodeURIComponent(q[k])); });
   return s + (a.length ? '?' + a.join('&') : '');
 }
@@ -61,7 +64,7 @@ function vHome() {
   app.innerHTML = '<section class="hero"><h1>17개 시도교육청 ' + M.year + '년 본예산</h1>' +
     '<form class="sbox" id="hf"><input id="hq" type="search" placeholder="사업명, 부서명" aria-label="찾을 낱말"><button class="btn dark">찾기</button></form>' +
     '<div class="chips">' + ['늘봄', '급식', 'AI', '교원연수', '통학'].map(function (w) { return '<a href="' + mkHash(['search'], { q: w }) + '">' + w + '</a>'; }).join('') + '</div>' +
-    '<div class="links"><a class="btn" href="#/overview">개황 ›</a><a class="btn" href="#/compare">사업별 비교 ›</a><a class="btn" href="#/office">교육청별 ›</a></div></section>' +
+    '<div class="links"><a class="btn" href="' + mkHash(['overview']) + '">개황 ›</a><a class="btn" href="' + mkHash(['compare']) + '">사업별 비교 ›</a><a class="btn" href="' + mkHash(['office']) + '">교육청별 ›</a></div></section>' +
     '<section class="ogrid">' + M.offices.map(function (o) { return '<a href="' + mkHash(['office', o.n]) + '">' + o.n + '</a>'; }).join('') + '</section>';
   document.getElementById('hf').onsubmit = function (e) { e.preventDefault(); go(['search'], { q: document.getElementById('hq').value.trim() }); };
 }
@@ -92,7 +95,7 @@ function vOffice(r) {
   if (oi < 0) { go(['office', '세종'], {}, true); return; }
   var O = M.offices[oi], tab = r.q.t || 'ov';
   var tabs = [['ov', '개황'], ['biz', '사업순서'], ['org', '부서순서']];
-  app.innerHTML = '<div class="row"><div><a class="s" href="#/overview">개황</a><div>' + officePicker(name) + '</div></div>' +
+  app.innerHTML = '<div class="row"><div><a class="s" href="' + mkHash(['overview']) + '">개황</a><div>' + officePicker(name) + '</div></div>' +
     '<div class="seg tabs">' + tabs.map(function (t) { return '<a class="' + (t[0] === tab ? 'on' : '') + '" href="' + mkHash(['office', name], { t: t[0] }) + '" style="padding:10px 16px">' + t[1] + '</a>'; }).join('') + '</div>' +
     '<div class="grow"></div><div>세출 총액 <span class="big">' + eok(O.t) + '</span></div></div><div class="rule" id="ob"></div>';
   document.getElementById('osel').onchange = function () { go(['office', this.value], { t: tab }); };
@@ -328,7 +331,7 @@ function vCompare(r) {
   app.onclick = function (e) {
     var t = e.target;
     if (t.dataset.m) { e.preventDefault(); set({ m: t.dataset.m === 'ratio' ? '' : 'amt' }); return; }
-    var row = t.closest('.lrow.click'); if (!row || location.hash.indexOf('#/compare') !== 0) return;
+    var row = t.closest('.lrow.click'); if (!row || parseHash().path[0] !== 'compare') return;
     if (!s) { go(['office', row.dataset.o], { t: 'biz', p: p }); return; }
     set({ o: open === row.dataset.o ? '' : row.dataset.o });
   };
@@ -353,14 +356,23 @@ function vGuide() {
   app.innerHTML = '<h1>자료 안내</h1><div class="kv rule">' + kv.map(function (x) { return '<div>' + x[0] + '</div><div>' + esc(x[1]) + '</div>'; }).join('') + '</div>' +
     '<h2 style="margin-top:36px">원본 예산서</h2><div style="margin-top:12px;max-width:640px">' +
     barList('56px minmax(0,1fr) minmax(0,1fr)', [['교육청'], [''], ['']], M.offices.map(function (o, oi) {
-      return { cells: ['<div class="b">' + o.n + '</div>', '<div class="g s">' + o.f + '</div>', '<div>' + o.files.map(function (f, v) { return '<a target="_blank" rel="noopener" href="orig/' + oi + '_' + v + '.pdf">' + (o.files.length > 1 ? (v + 1) + '권' : '원본') + ' ↗</a>'; }).join(' &nbsp;') + '</div>'] };
+      return { cells: ['<div class="b">' + o.n + '</div>', '<div class="g s">' + o.f + '</div>', '<div>' + o.files.map(function (f, v) { return '<a target="_blank" rel="noopener" href="orig/' + base() + oi + '_' + v + '.pdf">' + (o.files.length > 1 ? (v + 1) + '권' : '원본') + ' ↗</a>'; }).join(' &nbsp;') + '</div>'] };
     })) + '</div>';
 }
 
 /* ───────── 길잡이 ───────── */
 function route() {
   var r = parseHash(), name = r.path[0] || '';
-  [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('on', a.dataset.r === name); });
+  if (r.year !== Y || !M) {
+    Y = r.year;
+    if (!MM[Y]) { app.innerHTML = '<p class="load">로딩</p>'; getJSON('data/' + base() + 'meta.json').then(function (m) { MM[Y] = m; ODY[Y] = {}; DDY[Y] = {}; M = null; route(); }).catch(function () { app.innerHTML = '<p>오류</p>'; }); return; }
+    M = MM[Y]; OD = ODY[Y]; DD = DDY[Y]; S.doc = null; app.innerHTML = '';
+  }
+  [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('on', a.dataset.r === name); a.setAttribute('href', mkHash([a.dataset.r])); });
+  document.querySelector('.brand').setAttribute('href', mkHash([]));
+  var keep = name === 'office' && r.path[1] ? [name, r.path[1]] : (name ? [name] : []);
+  document.getElementById('years').innerHTML = YEARS.map(function (y) { var cur = Y; Y = y; var h = mkHash(keep); Y = cur; return '<a class="' + (y === cur ? 'on' : '') + '" href="' + h + '">' + y + '</a>'; }).join('');
+  document.title = '시도교육청 예산 비교 ' + Y;
   app.onclick = null;
   if (name !== 'search') { S.doc = null; S.scrollTo = null; if (app.querySelector('#sq')) app.innerHTML = ''; }
   if (name === '') vHome();
@@ -372,4 +384,4 @@ function route() {
   else vHome();
   if (name !== 'search' && name !== 'compare') window.scrollTo(0, 0);
 }
-getJSON('data/meta.json').then(function (m) { M = m; window.addEventListener('hashchange', route); route(); }).catch(function (e) { app.innerHTML = '<p>오류</p>'; console.error(e); });
+window.addEventListener('hashchange', route); route();
