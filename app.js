@@ -64,7 +64,7 @@ var bar = function (w, tall) { return '<div class="bar' + (tall ? ' tall' : '') 
 function vHome() {
   app.className = '';
   app.innerHTML = '<section class="hero"><h1>17개 시도교육청 ' + M.year + '년 본예산</h1>' +
-    '<form class="sbox" id="hf"><input id="hq" type="search" placeholder="사업명, 부서명" aria-label="찾을 낱말"><button class="btn dark">찾기</button></form>' +
+    '<form class="sbox" id="hf"><input id="hq" type="search" placeholder="사업명, 부서명" aria-label="검색어"><button class="btn dark">검색</button></form>' +
     '<div class="chips">' + ['늘봄', '급식', 'AI', '교원연수', '통학'].map(function (w) { return '<a href="' + mkHash(['search'], { q: w }) + '">' + w + '</a>'; }).join('') + '</div>' +
     '<div class="links"><a class="btn" href="' + mkHash(['overview']) + '">개황 ›</a><a class="btn" href="' + mkHash(['compare']) + '">사업별 비교 ›</a><a class="btn" href="' + mkHash(['office']) + '">교육청별 ›</a></div></section>' +
     '<section class="ogrid">' + M.offices.map(function (o) { return '<a href="' + mkHash(['office', o.n]) + '">' + o.n + '</a>'; }).join('') + '</section>';
@@ -135,7 +135,7 @@ function detailHtml(oi, rows, fromIdx, toIdx) {
   var first = 0;
   for (var i = 0; i < rows.length; i++) if (rows[i][5]) { first = rows[i][5]; break; }
   var h = '<div class="dtools">' + (first ? '<a target="_blank" rel="noopener" href="' + pdfUrl(oi, first) + '">원본 예산서 ↗</a>' : '') + '</div>';
-  h += '<div class="dr g"><div>내역</div><div>목</div><div>산출기초</div><div class="r">천 원</div></div>';
+  h += '<div class="dr g"><div>사업내역</div><div>목</div><div>산출기초</div><div class="r">천 원</div></div>';
   rows.forEach(function (r) {
     var k = r[0], pad = k <= 2 ? 0 : (k - 2) * 14;
     h += '<div class="dr k' + k + '"><div style="padding-left:' + pad + 'px">' + (k === 2 ? '[' + esc(r[1]) + ']' : esc(r[1])) + '</div><div class="g">' + esc(r[2]) + '</div><div class="g">' + esc(r[3]) + '</div><div class="r">' + (r[4] == null ? '' : comma(r[4])) + '</div></div>';
@@ -154,7 +154,7 @@ function renderOrg(box, oi, sel, name) {
   box.innerHTML = '<div class="cols"><section style="max-width:400px"><div class="sub" style="padding:0 10px 8px">부서·기관 ' + list.length + '곳</div>' +
     list.map(function (x) { return '<a class="lrow' + (x.g === gi ? ' sel' : '') + '" style="grid-template-columns:minmax(0,1fr) 96px" href="' + mkHash(['office', name], { t: 'org', g: x.n }) + '"><div>' + esc(x.n) + '</div><div class="r">' + eok(x.v) + '</div></a>'; }).join('') +
     '</section><section style="flex:999 1 520px"><div class="row" style="align-items:baseline;margin-bottom:12px"><h1>' + esc(D.orgs[gi]) + '</h1><div>' + eok(tot) + ' · 내역사업 ' + works.length + '개</div></div>' +
-    barList('minmax(0,1.1fr) minmax(0,1fr) 90px 10px', [['내역사업'], ['단위사업 › 세부사업'], ['예산액', 1], ['']], works.map(function (w) {
+    barList('minmax(0,1.1fr) minmax(0,1fr) 90px 10px', [['세세부사업'], ['단위사업 › 세부사업'], ['예산액', 1], ['']], works.map(function (w) {
       var k = M.sebu[w[1]];
       return { cls: 'click', attr: ' data-s="' + w[1] + '" data-n="' + esc(D.subs[w[2]]) + '"', cells: ['<div style="padding:8px 0"><div class="m">' + esc(D.subs[w[2]]) + '</div>' + bar((w[5] || 0) / mx * 100) + '</div>', '<div class="g s">' + esc(k[1]) + ' › ' + esc(k[2]) + '</div>', '<div class="r b">' + eok(w[5]) + '</div>', '<div class="chev">›</div>'] };
     })) + '</section></div>';
@@ -175,7 +175,7 @@ function vSearch(r) {
   var q = r.q;
   var st = { q: q.q || '', lv: q.lv == null ? 3 : +q.lv, of: q.of ? q.of.split(',') : null, p: q.p || '', u: q.u || '', s: q.s || '', unit: q.unit || 'eok', sort: q.sort || 'amt', dir: q.dir || 'desc', g: q.g ? q.g.split(',').map(Number) : [0, 1, 2], sc: q.sc || 'all', n: +(q.n || 200), d: q.d == null || q.d === '' ? -1 : +q.d };
   app.className = st.d >= 0 ? 'wide' : '';
-  if (!app.querySelector('#sq')) app.innerHTML = '<form class="sline" id="sf"><input id="sq" type="search" placeholder="사업명, 부서명" aria-label="찾을 낱말"><button class="btn dark">찾기</button></form><div id="sbody"><p class="load" style="margin-top:20px">로딩</p></div>';
+  if (!app.querySelector('#sq')) app.innerHTML = '<form class="sline" id="sf"><input id="sq" type="search" placeholder="사업명, 부서명" aria-label="검색어"><button class="btn dark">검색</button></form><div id="sbody"><p class="load" style="margin-top:20px">로딩</p></div>';
   var inp = document.getElementById('sq'); if (document.activeElement !== inp) inp.value = st.q;
   document.getElementById('sf').onsubmit = function (e) { e.preventDefault(); upd({ q: inp.value.trim(), n: '', sc: '', d: '' }); };
   function upd(ch, replace) {
@@ -252,7 +252,7 @@ function renderSearch(st, upd) {
     M.offices.map(function (o, i) { return '<label><input type="checkbox" class="oc" value="' + o.n + '"' + (onOff[i] ? ' checked' : '') + '> ' + o.n + '</label>'; }).join('') + '</div></div>' +
     '<div><h3><span>기관</span></h3>' + ['본청', '교육지원청', '직속기관'].map(function (n, i) { return '<label><input type="checkbox" class="gc" value="' + i + '"' + (gOn[i] ? ' checked' : '') + (st.lv === 0 ? ' disabled' : '') + '> ' + n + '</label>'; }).join('') + '</div>' +
     '<div><h3><span>사업</span></h3><select id="fp">' + opt('정책사업 전체', M.pol, st.p) + '</select><select id="fu">' + opt('단위사업 전체', uniq(1, function (k) { return !st.p || k[0] === st.p; }), st.u) + '</select><select id="fs">' + opt('세부사업 전체', uniq(2, function (k) { return (!st.p || k[0] === st.p) && (!st.u || k[1] === st.u); }), st.s) + '</select></div>' +
-    '<div><h3><span>단계</span></h3>' + [[0, '세부사업'], [1, '내역사업 (1. 2. 3.)'], [3, '내역 (가. 나. 다.)'], [4, '세부내역 (1) 2) 3))']].map(function (x) { return '<label><input type="radio" name="lv" value="' + x[0] + '"' + (st.lv === x[0] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '</div>' +
+    '<div><h3><span>단계</span></h3>' + [[0, '세부사업'], [1, '세세부사업 <span class="g">| 1. 2. 3.</span>'], [3, '사업내역 <span class="g">| 가. 나. 다.</span>'], [4, '사업내역 <span class="g">| 1) 2) 3)</span>']].map(function (x) { return '<label><input type="radio" name="lv" value="' + x[0] + '"' + (st.lv === x[0] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '</div>' +
     '<div><h3><span>금액 단위</span></h3><select id="funit">' + Object.keys(UNITLABEL).map(function (k) { return '<option value="' + k + '"' + (st.unit === k ? ' selected' : '') + '>' + UNITLABEL[k] + '</option>'; }).join('') + '</select></div></aside>';
 
   var arrow = function (key) { return st.sort === key ? (st.dir === 'asc' ? ' ↑' : ' ↓') : ' ↕'; };
@@ -266,7 +266,7 @@ function renderSearch(st, upd) {
   app.className = S.doc ? 'wide' : '';
   var split = !!S.doc;
   var head = '<tr><th class="sort" data-k="office">교육청' + arrow('office') + '</th>' +
-    (st.lv === 0 ? '<th>정책사업 › 단위사업</th><th>세부사업</th>' : '<th>부서·기관</th>' + (split ? '' : '<th class="hide-m">단위사업 › 세부사업</th>') + '<th>' + (st.lv === 1 ? '내역사업' : st.lv === 4 ? '세부내역' : '내역') + '</th>') +
+    (st.lv === 0 ? '<th>정책사업 › 단위사업</th><th>세부사업</th>' : '<th>부서·기관</th>' + (split ? '' : '<th class="hide-m">단위사업 › 세부사업</th>') + '<th>' + (st.lv === 1 ? '세세부사업' : '사업내역') + '</th>') +
     '<th class="sort r" data-k="amt">예산액' + arrow('amt') + '</th>' + (split ? '' : '<th class="sort r hide-m" data-k="ratio">비율' + arrow('ratio') + '</th>') + '</tr>';
   var body = shown.map(function (x, i) {
     var k = M.sebu[x.si], O = M.offices[x.o], org = Array.isArray(x.org) ? (x.org.length > 2 ? x.org.slice(0, 2).join(', ') + ' 외 ' + (x.org.length - 2) + '곳' : x.org.join(', ')) : x.org;
@@ -275,7 +275,7 @@ function renderSearch(st, upd) {
         '<td>' + hl(org, useTerms) + '</td>' + (split ? '' : '<td class="g s hide-m">' + esc(k[1]) + ' › ' + hl(k[2], useTerms) + '</td>') + '<td>' + hl(x.name, useTerms) + (st.lv >= 3 && x.sub ? '<div class="g s">' + hl(x.sub, useTerms) + '</div>' : '') + '</td>') +
       '<td class="r b" style="white-space:nowrap">' + money(x.amt, st.unit) + '</td>' + (split ? '' : '<td class="r g s hide-m">' + pct(x.amt, O.t, 2) + '</td>') + '</tr>';
   }).join('');
-  var lvName = ['세부사업', '내역사업', '', '내역', '세부내역'][st.lv];
+  var lvName = ['세부사업', '세세부사업', '', '사업내역', '사업내역'][st.lv];
   var hintHtml = '';
   if (st.s && terms.length && M.desc[st.s] && norm(M.desc[st.s]).indexOf(terms[0]) >= 0 || (st.s && st.sc === 'whole')) {
     hintHtml = '<div class="hint"><span>세부사업 <b>' + esc(st.s) + '</b></span><div class="seg"><a class="' + (st.sc === 'whole' ? 'on' : '') + '" href="#" data-sc="whole">전체</a><a class="' + (st.sc !== 'whole' ? 'on' : '') + '" href="#" data-sc="all">검색어</a></div></div>';
